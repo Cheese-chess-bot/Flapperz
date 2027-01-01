@@ -1,5 +1,9 @@
 var debugmode = false;
 
+// this is after the modes.js i added the line of code imma write rq to modulate pipes spawn
+
+var pipeDuration = 7500;
+
 var states = Object.freeze({
    SplashScreen: 0,
    GameScreen: 1,
@@ -43,6 +47,12 @@ $(document).ready(function() {
       debugmode = true;
    if(window.location.search == "?easy")
       pipeheight = 200;
+   //speed mode
+   if(window.location.search == "?speed")
+      speedMode()
+   //inverse mode
+   if(window.location.search == "?inverse")
+      inverseMode();
 
    //get the highscore
    var savedscore = getCookie("highscore");
@@ -79,7 +89,7 @@ function showSplash()
    currentstate = states.SplashScreen;
    //set defaults again aughhhhh
    velocity = 0;
-   position = -180;
+   position = 180; //it was -180 but in inverse mode it kills the birds
    rotation = 0;
    score = 0; //no touch this coz then score become this no + 1 s if 10 then 10+1
 
@@ -159,7 +169,7 @@ function gameloop() {
    var boxright = boxleft + boxwidth;
    var boxbottom = boxtop + boxheight;
 
-   //if we're in debug mode, draw the bounding box
+   //draw bounding boxes in debug mode
    if(debugmode)
    {
       var boundingbox = $("#playerbox");
@@ -169,28 +179,52 @@ function gameloop() {
       boundingbox.css('width', boxwidth);
    }
 
-   //did we hit the ground?
-   if(box.bottom >= $("#land").offset().top)
-   {
-      playerDead();
-      return;
-   }
-
-   //have they tried to escape through the ceiling? :o
+   //get the ground and ceiling boundaries
    var ceiling = $("#ceiling");
-   if(boxtop <= (ceiling.offset().top + ceiling.height()))
-      position = 0;
+   var ceilingLimit = ceiling.offset().top + ceiling.height();
+   var groundLimit = $("#land").offset().top;
+
+   //inverse gravity mode
+   if(gravity < 0)
+   {
+      //ceiling kills the bird
+      if(boxtop <= ceilingLimit)
+      {
+         playerDead();
+         return;
+      }
+
+      //prevent escaping through the ground
+      if(box.bottom >= groundLimit)
+      {
+         position = flyArea - origheight;
+         velocity = 0;
+      }
+   }
+   else
+   {
+      //normal and speed mode
+      if(box.bottom >= groundLimit)
+      {
+         playerDead();
+         return;
+      }
+
+      //prevent escaping through the ceiling
+      if(boxtop <= ceilingLimit)
+         position = 0;
+   }
 
    //we can't go any further without a pipe
    if(pipes[0] == null)
       return;
 
-   //determine the bounding box of the next pipes inner area
+   //determine the bounding box of the next pipe
    var nextpipe = pipes[0];
    var nextpipeupper = nextpipe.children(".pipe_upper");
 
    var pipetop = nextpipeupper.offset().top + nextpipeupper.height();
-   var pipeleft = nextpipeupper.offset().left - 2; // for some reason it starts at the inner pipes offset, not the outer pipes.
+   var pipeleft = nextpipeupper.offset().left - 2;
    var piperight = pipeleft + pipewidth;
    var pipebottom = pipetop + pipeheight;
 
@@ -203,31 +237,28 @@ function gameloop() {
       boundingbox.css('width', pipewidth);
    }
 
-   //have we gotten inside the pipe yet?
-   if(boxright > pipeleft)
+   //check if the bird is inside the pipe
+   if(boxright > pipeleft && boxleft <= piperight)
    {
-      //we're within the pipe, have we passed between upper and lower pipes?
+            //we're within the pipe, have we passed between upper and lower pipes?
       if(boxtop > pipetop && boxbottom < pipebottom)
       {
-         //yeah! we're within bounds
-
+         //safe!
       }
       else
       {
-         //no! we touched the pipe
+         //hit the pipe
          playerDead();
          return;
       }
    }
 
-
-   //have we passed the imminent danger?
+   //successfully passed the pipe?
    if(boxleft > piperight)
    {
-      //yes, remove it
+      //yes remove it
       pipes.splice(0, 1);
-
-      //and score a point
+      //score point
       playerScore();
    }
 }
@@ -455,6 +486,9 @@ function updatePipes()
    var topheight = Math.floor((Math.random()*constraint) + padding); //add lower padding
    var bottomheight = (flyArea - pipeheight) - topheight;
    var newpipe = $('<div class="pipe animated"><div class="pipe_upper" style="height: ' + topheight + 'px;"></div><div class="pipe_lower" style="height: ' + bottomheight + 'px;"></div></div>');
+   
+   //updates for speed editions
+   newpipe.css("animation-duration", pipeDuration + "ms")
    $("#flyarea").append(newpipe);
    pipes.push(newpipe);
 }
